@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAST CARRIAGE — a night-train escape room</title>
+<style>
+  :root{
+    --ink:#f3e9d2; --dim:#b9a888; --brass:#c9a24b; --brass2:#8a6d2f;
+    --panel:#1b1626; --panel2:#241c33; --good:#7fd08a; --bad:#e0705f;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent}
+  body{background:#0b0814 radial-gradient(1200px 600px at 50% -10%, #241a3d 0%, #0b0814 60%);
+       color:var(--ink); font-family:Georgia,'Times New Roman',serif; min-height:100vh;
+       display:flex; flex-direction:column; align-items:center; padding:14px 10px 22px}
+  header{width:min(1180px,100%); display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap}
+  h1{font-size:clamp(22px,3.4vw,34px); letter-spacing:.22em; font-weight:600}
+  h1 span{color:var(--brass)}
+  .sub{color:var(--dim); font-style:italic; font-size:14px; margin-top:2px}
+  .hud{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .chip{background:var(--panel); border:1px solid #3a2f52; border-radius:999px; padding:6px 14px; font-size:14px}
+  .chip b{color:var(--brass); font-variant-numeric:tabular-nums}
+  .chip.warn b{color:var(--bad)}
+  button{font-family:inherit; cursor:pointer}
+  .hud button{background:var(--panel2); color:var(--ink); border:1px solid var(--brass2);
+    border-radius:999px; padding:6px 16px; font-size:14px}
+  .hud button:hover{border-color:var(--brass); color:#fff}
+  #stage{position:relative; width:min(1180px,100%); margin-top:12px; border-radius:14px; overflow:hidden;
+    border:1px solid #3a2f52; box-shadow:0 24px 60px rgba(0,0,0,.65), inset 0 0 0 1px rgba(201,162,75,.15);
+    aspect-ratio:16/10; background:#141021}
+  #scene{position:absolute; inset:0; animation:sway 5.2s ease-in-out infinite}
+  @keyframes sway{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(3px) rotate(.12deg)}}
+  #scene svg{width:100%; height:100%; display:block}
+  .hot{position:absolute; border:2px solid transparent; border-radius:12px; background:transparent; padding:0}
+  .hot:hover,.hot:focus-visible{border-color:rgba(201,162,75,.85); background:rgba(201,162,75,.10); outline:none}
+  .hot .tag{position:absolute; left:50%; bottom:calc(100% + 6px); transform:translateX(-50%) translateY(4px);
+    background:rgba(16,12,28,.92); color:var(--ink); border:1px solid var(--brass2); border-radius:8px;
+    padding:4px 10px; font-size:13px; white-space:nowrap; opacity:0; pointer-events:none; transition:.15s}
+  .hot:hover .tag,.hot:focus-visible .tag{opacity:1; transform:translateX(-50%) translateY(0)}
+  .hot.done{pointer-events:none}
+  #roomtabs{position:absolute; top:12px; left:12px; display:flex; gap:8px; z-index:5}
+  #roomtabs button{background:rgba(16,12,28,.85); color:var(--dim); border:1px solid #3a2f52;
+    border-radius:999px; padding:6px 14px; font-size:13.5px}
+  #roomtabs button.on{color:var(--ink); border-color:var(--brass)}
+  #roomtabs button:disabled{opacity:.45; cursor:default}
+  #below{width:min(1180px,100%); display:grid; grid-template-columns:1fr 300px; gap:12px; margin-top:12px}
+  @media(max-width:760px){#below{grid-template-columns:1fr}}
+  #log{background:var(--panel); border:1px solid #3a2f52; border-radius:12px; padding:14px 18px; min-height:118px}
+  #log .who{color:var(--brass); font-size:12px; letter-spacing:.18em; text-transform:uppercase}
+  #log p{font-size:16.5px; line-height:1.55; margin-top:5px}
+  #log p em{color:var(--brass); font-style:normal}
+  #inv{background:var(--panel); border:1px solid #3a2f52; border-radius:12px; padding:12px 14px}
+  #inv .who{color:var(--brass); font-size:12px; letter-spacing:.18em; text-transform:uppercase}
+  #slots{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap}
+  .slot{width:62px; height:62px; border:1px dashed #4a3d68; border-radius:10px; display:flex;
+    flex-direction:column; align-items:center; justify-content:center; gap:2px; background:#150f24; color:var(--dim)}
+  .slot.full{border:1px solid var(--brass2); color:var(--ink); cursor:pointer; background:var(--panel2)}
+  .slot.sel{border-color:var(--brass); box-shadow:0 0 0 2px rgba(201,162,75,.4)}
+  .slot .ic{font-size:24px; line-height:1}
+  .slot .nm{font-size:9.5px; letter-spacing:.04em; text-align:center}
+  .overlay{position:absolute; inset:0; z-index:9; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(900px 520px at 50% 38%, rgba(36,26,61,.88), rgba(8,5,16,.96)); padding:20px}
+  .card{max-width:640px; text-align:center; background:rgba(20,15,34,.92); border:1px solid var(--brass2);
+    border-radius:16px; padding:34px 38px; box-shadow:0 30px 80px rgba(0,0,0,.7)}
+  .card .kicker{color:var(--brass); letter-spacing:.3em; font-size:12px; text-transform:uppercase}
+  .card h2{font-size:clamp(30px,5vw,46px); letter-spacing:.14em; margin:10px 0 4px; font-weight:600}
+  .card p{color:#d8cbae; line-height:1.65; font-size:16px; margin-top:12px}
+  .card .rules{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:18px}
+  .card .rules span{border:1px solid #3a2f52; border-radius:999px; padding:5px 13px; font-size:13px; color:var(--dim)}
+  .big{margin-top:24px; background:linear-gradient(180deg,#d9b45c,#a97f33); color:#241a05; border:none;
+    border-radius:999px; padding:14px 42px; font-size:17px; letter-spacing:.08em; font-weight:700}
+  .big:hover{filter:brightness(1.1)}
+  .hidden{display:none !important}
+  #pad .digits{display:flex; gap:10px; justify-content:center; margin:18px 0 6px}
+  #pad .d{width:56px; height:70px; border:1px solid var(--brass2); border-radius:10px; background:#150f24;
+    font-size:34px; display:flex; align-items:center; justify-content:center; color:var(--brass)}
+  #pad .keys{display:grid; grid-template-columns:repeat(3,64px); gap:8px; justify-content:center; margin-top:14px}
+  #pad .keys button{height:52px; font-size:20px; background:var(--panel2); color:var(--ink);
+    border:1px solid #3a2f52; border-radius:10px}
+  #pad .keys button:hover{border-color:var(--brass)}
+  #padmsg{min-height:22px; color:var(--bad); font-style:italic}
+  .shake{animation:shk .4s}
+  @keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  footer{color:#6f6288; font-size:12.5px; margin-top:16px; text-align:center; font-style:italic}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>LAST <span>CARRIAGE</span></h1>
+    <div class="sub">The conductor locked you in his sleeper car. The border stop is in ten minutes.</div>
+  </div>
+  <div class="hud">
+    <div class="chip" id="clockchip">Border stop in <b id="clock">10:00</b></div>
+    <div class="chip">Locks opened <b id="lockcount">0 / 3</b></div>
+    <button id="hintbtn" type="button">Hint</button>
+    <button id="restartbtn" type="button">Restart</button>
+  </div>
+</header>
+
+<div id="stage">
+  <div id="scene"></div>
+  <div id="roomtabs">
+    <button id="tab-cabin" type="button" class="on">Sleeper cabin</button>
+    <button id="tab-vest" type="button" disabled>Vestibule 🔒</button>
+  </div>
+
+  <div class="overlay" id="startov">
+    <div class="card">
+      <div class="kicker">A night-train escape room</div>
+      <h2>LAST CARRIAGE</h2>
+      <p>You woke in the conductor's own sleeper cabin, door locked from the corridor side,
+         your ticket gone. At the border stop, inspectors board — and the conductor will
+         swear he never sold you a berth. Search the cabin, chain three locks open,
+         and slip out the vestibule door before the brakes sigh.</p>
+      <div class="rules"><span>🖱 Click only</span><span>🔐 3 chained locks</span>
+        <span>🎒 Inventory</span><span>💡 Hints</span><span>⏱ 10 minutes</span><span>🏁 2 endings</span></div>
+      <button class="big" id="startbtn" type="button">Wake up in the cabin</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="padov">
+    <div class="card" id="pad">
+      <div class="kicker">The conductor's suitcase</div>
+      <h2 style="font-size:30px">Three brass wheels</h2>
+      <div class="digits"><div class="d" id="pd0">–</div><div class="d" id="pd1">–</div><div class="d" id="pd2">–</div></div>
+      <div id="padmsg"></div>
+      <div class="keys" id="padkeys"></div>
+      <button class="big" id="padclose" type="button" style="padding:10px 30px;font-size:15px">Step back</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="endov">
+    <div class="card">
+      <div class="kicker" id="endkicker">The border stop</div>
+      <h2 id="endtitle">—</h2>
+      <p id="endbody"></p>
+      <p id="endstats" style="color:var(--brass)"></p>
+      <button class="big" id="againbtn" type="button">Ride again</button>
+    </div>
+  </div>
+</div>
+
+<div id="below">
+  <div id="log"><div class="who">You</div><p id="logtext">The train rocks. Somewhere ahead, a whistle. Click anything that catches your eye.</p></div>
+  <div id="inv"><div class="who">Pockets</div><div id="slots"></div></div>
+</div>
+<footer>Everything is clickable. Select an item, then click where it belongs — or just click, and your hands will know.</footer>
+
+<script>
+'use strict';
+/* ---------- state ---------- */
+const S = {
+  started:false, over:false, room:'cabin', seconds:600, hints:0, clicks:0,
+  inv:[], selected:null,
+  stub:false, coat:false, caseOpen:false, doorOpen:false,
+  fuseIn:false, seq:[], seqDone:false, lamp:false, windowSeen:false
+};
+const ITEMS = {
+  stub:{icon:'🎟️', name:'Ticket stub'},
+  logpage:{icon:'📄', name:'Log page'},
+  key:{icon:'🗝️', name:'Brass key'},
+  fuse:{icon:'🧯', name:'Spare fuse'}
+};
+const $ = id => document.getElementById(id);
+const log = html => { $('logtext').innerHTML = html; };
+function give(id){
+  if(!S.inv.includes(id)){ S.inv.push(id); renderInv(); }
+}
+function renderInv(){
+  const box = $('slots'); box.innerHTML = '';
+  for(let i=0;i<4;i++){
+    const id = S.inv[i], d = document.createElement('div');
+    d.className = 'slot' + (id ? ' full' : '') + (S.selected===id && id ? ' sel' : '');
+    d.innerHTML = id ? `<div class="ic">${ITEMS[id].icon}</div><div class="nm">${ITEMS[id].name}</div>`
+                     : '<div class="ic">·</div><div class="nm">empty</div>';
+    if(id) d.onclick = () => {
+      S.selected = S.selected===id ? null : id;
+      renderInv();
+      log(S.selected ? `You hold the <em>${ITEMS[id].name.toLowerCase()}</em>. Click where it belongs.`
+                     : 'You put it back in your pocket.');
+    };
+    box.appendChild(d);
+  }
+}
+function locks(){
+  const n = (S.caseOpen?1:0) + (S.doorOpen?1:0) + (S.seqDone?1:0);
+  $('lockcount').textContent = n + ' / 3';
+}
+function sayLock(n, what){
+  locks();
+  log(`<em>Lock ${n} of 3 opens.</em> ${what}`);
+}
+
+/* ---------- scenes (inline SVG, no external assets) ---------- */
+function cabinSVG(){
+  const glow = S.lamp ? .55 : .16;
+  return `<svg viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" aria-label="Sleeper cabin">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b2a4d"/><stop offset=".55" stop-color="#2c1f3e"/><stop offset="1" stop-color="#1d142e"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5a3d22"/><stop offset=".5" stop-color="#7a5530"/><stop offset="1" stop-color="#4c3319"/>
+    </linearGradient>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d1430"/><stop offset=".7" stop-color="#1a2450"/><stop offset="1" stop-color="#0a0f26"/>
+    </linearGradient>
+    <radialGradient id="lampg" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffd98a" stop-opacity="${glow}"/>
+      <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="blanket" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6e2f3c"/><stop offset="1" stop-color="#4a1e29"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="800" fill="url(#wall)"/>
+  ${[0,1,2,3,4,5,6,7].map(i=>`<rect x="${i*170+20}" y="0" width="3" height="800" fill="#000" opacity=".18"/>`).join('')}
+  <rect y="640" width="1280" height="160" fill="#241633"/>
+  <rect y="640" width="1280" height="10" fill="#c9a24b" opacity=".35"/>
+  ${[0,1,2,3,4,5].map(i=>`<rect x="${i*230}" y="652" width="200" height="130" fill="#2b1c40" opacity=".7"/>`).join('')}
+  <!-- window -->
+  <g>
+    <rect x="470" y="90" width="340" height="330" rx="26" fill="url(#wood)"/>
+    <rect x="492" y="112" width="296" height="286" rx="18" fill="url(#night)"/>
+    <circle cx="712" cy="180" r="34" fill="#f4ecd2"/>
+    <circle cx="698" cy="170" r="30" fill="#16204a" opacity=".55"/>
+    ${[[540,160],[590,220],[650,140],[560,300],[740,300],[620,340],[700,250]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="#e8e2c8"/>`).join('')}
+    <path d="M492 360 Q600 300 700 348 T788 330 V398 H492 Z" fill="#0a0f26"/>
+    <rect x="492" y="112" width="296" height="286" rx="18" fill="none" stroke="#c9a24b" stroke-width="3" opacity=".6"/>
+    <path d="M470 90 h70 v330 h-70 q26-165 0-330" fill="#57263a"/>
+    <path d="M810 90 h-70 v330 h70 q-26-165 0-330" fill="#57263a"/>
+    <rect x="452" y="72" width="376" height="16" rx="8" fill="#8a6d2f"/>
+  </g>
+  <!-- timetable poster -->
+  <g>
+    <rect x="96" y="110" width="196" height="262" rx="6" fill="#e9dcba"/>
+    <rect x="96" y="110" width="196" height="46" fill="#57263a"/>
+    <text x="194" y="140" text-anchor="middle" font-family="Georgia" font-size="21" fill="#f3e9d2" letter-spacing="3">TIMETABLE</text>
+    ${[0,1,2,3,4,5].map(i=>`<rect x="116" y="${178+i*30}" width="${120+((i*37)%44)}" height="9" rx="4" fill="#8a7a55"/>`).join('')}
+    <circle cx="256" cy="338" r="17" fill="none" stroke="#57263a" stroke-width="3"/>
+    <text x="256" y="345" text-anchor="middle" font-family="Georgia" font-size="17" fill="#57263a">7</text>
+  </g>
+  <!-- berth -->
+  <g>
+    <rect x="60" y="470" width="560" height="34" rx="8" fill="url(#wood)"/>
+    <rect x="60" y="504" width="560" height="86" fill="#3a2812"/>
+    <path d="M60 470 Q300 428 620 470 L620 504 L60 504 Z" fill="url(#blanket)"/>
+    <path d="M60 470 Q300 428 620 470" fill="none" stroke="#c9a24b" stroke-width="4" opacity=".7"/>
+    <rect x="92" y="414" width="168" height="62" rx="26" fill="#efe4c8"/>
+    <rect x="92" y="414" width="168" height="62" rx="26" fill="none" stroke="#c9b98d" stroke-width="3"/>
+    ${S.stub ? '' : '<rect x="196" y="438" width="52" height="30" rx="3" fill="#f7efce" transform="rotate(-8 222 453)"/>'}
+    <rect x="60" y="330" width="560" height="22" rx="8" fill="url(#wood)" opacity=".85"/>
+    <rect x="120" y="352" width="14" height="118" fill="#4c3319"/>
+    <rect x="540" y="352" width="14" height="118" fill="#4c3319"/>
+  </g>
+  <!-- coat on hook -->
+  <g>
+    <circle cx="392" cy="150" r="8" fill="#c9a24b"/>
+    <path d="M392 158 L336 196 L322 430 Q392 458 462 430 L448 196 Z" fill="#26324a"/>
+    <path d="M392 158 L368 230 L392 262 L416 230 Z" fill="#1a2338"/>
+    <rect x="340" y="330" width="52" height="40" rx="5" fill="#1e2a42" stroke="#c9a24b" stroke-width="2"/>
+    ${[0,1,2].map(i=>`<circle cx="392" cy="${286+i*44}" r="6" fill="#c9a24b"/>`).join('')}
+    <rect x="352" y="196" width="80" height="14" fill="#c9a24b" opacity=".8"/>
+  </g>
+  <!-- lamp -->
+  <g>
+    <circle cx="905" cy="210" r="190" fill="url(#lampg)"/>
+    <rect x="898" y="120" width="14" height="60" fill="#8a6d2f"/>
+    <path d="M858 238 L878 178 H932 L952 238 Z" fill="${S.lamp ? '#f0c96a' : '#7a6438'}"/>
+    <ellipse cx="905" cy="238" rx="47" ry="9" fill="#5e4a22"/>
+  </g>
+  <!-- suitcase -->
+  <g>
+    <rect x="700" y="520" width="300" height="150" rx="18" fill="#6b4423"/>
+    <rect x="700" y="520" width="300" height="150" rx="18" fill="none" stroke="#3f2812" stroke-width="5"/>
+    <rect x="700" y="584" width="300" height="14" fill="#3f2812"/>
+    <rect x="756" y="520" width="26" height="150" fill="#4c3319"/>
+    <rect x="918" y="520" width="26" height="150" fill="#4c3319"/>
+    <rect x="806" y="492" width="88" height="34" rx="16" fill="none" stroke="#8a6d2f" stroke-width="9"/>
+    ${S.caseOpen
+      ? '<rect x="822" y="572" width="56" height="40" rx="8" fill="#2e4a34"/><text x="850" y="599" text-anchor="middle" font-size="24">🔓</text>'
+      : '<rect x="822" y="572" width="56" height="40" rx="8" fill="#c9a24b"/><circle cx="850" cy="592" r="9" fill="#5e4a22"/>'}
+    <rect x="716" y="540" width="34" height="24" rx="3" fill="#e9dcba" transform="rotate(-6 733 552)"/>
+    <rect x="950" y="616" width="34" height="24" rx="3" fill="#b7c4d8" transform="rotate(5 967 628)"/>
+  </g>
+  <!-- door -->
+  <g>
+    <rect x="1062" y="120" width="176" height="520" rx="10" fill="url(#wood)"/>
+    <rect x="1082" y="146" width="136" height="190" rx="8" fill="#3a2812"/>
+    <rect x="1094" y="158" width="112" height="166" rx="6" fill="${S.doorOpen ? '#f2d492' : '#141b38'}"/>
+    ${S.doorOpen ? '' : '<circle cx="1176" cy="206" r="15" fill="#f4ecd2" opacity=".85"/>'}
+    <rect x="1082" y="372" width="136" height="240" rx="8" fill="none" stroke="#3f2812" stroke-width="5"/>
+    <circle cx="1086" cy="398" r="13" fill="#c9a24b"/>
+    <rect x="1074" y="430" width="24" height="38" rx="5" fill="#8a6d2f"/>
+    <circle cx="1086" cy="444" r="5" fill="#241a05"/>
+    <text x="1150" y="106" text-anchor="middle" font-family="Georgia" font-size="17" fill="#c9a24b" letter-spacing="4">VESTIBULE</text>
+  </g>
+  <rect width="1280" height="800" fill="none" stroke="#000" stroke-width="60" opacity=".22"/>
+  </svg>`;
+}
+function vestSVG(){
+  const lampCol = c => S.fuseIn ? c : '#3a3a44';
+  const leverY = i => S.seq.includes(i) && !S.seqDone ? 356 : 316;
+  return `<svg viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" aria-label="Vestibule">
+  <defs>
+    <linearGradient id="vwall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#33304a"/><stop offset="1" stop-color="#1c1a2c"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4a4e63"/><stop offset=".5" stop-color="#666c88"/><stop offset="1" stop-color="#3c4054"/>
+    </linearGradient>
+    <linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7c873"/><stop offset=".6" stop-color="#e88a5a"/><stop offset="1" stop-color="#7a4a6e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="800" fill="url(#vwall)"/>
+  ${[0,1,2,3,4,5,6,7,8].map(i=>`<rect x="${i*150+10}" y="0" width="4" height="800" fill="#000" opacity=".2"/>`).join('')}
+  <rect y="650" width="1280" height="150" fill="#17151f"/>
+  ${[0,1,2,3,4,5,6,7].map(i=>`<rect x="${i*170+14}" y="664" width="140" height="16" rx="6" fill="#262433"/>`).join('')}
+  <!-- exit door -->
+  <g>
+    <rect x="880" y="96" width="300" height="560" rx="14" fill="url(#steel)"/>
+    <rect x="908" y="126" width="244" height="300" rx="12" fill="${S.seqDone ? 'url(#dawn)' : '#10182e'}"/>
+    ${S.seqDone
+      ? '<circle cx="1030" cy="330" r="46" fill="#ffe9b0"/><path d="M908 396 Q1010 340 1152 388 V426 H908 Z" fill="#4a3350"/>'
+      : '<circle cx="1086" cy="196" r="24" fill="#f4ecd2" opacity=".9"/><path d="M908 380 Q1020 330 1152 372 V426 H908 Z" fill="#0a0f26"/>'}
+    <rect x="908" y="126" width="244" height="300" rx="12" fill="none" stroke="#c9a24b" stroke-width="4" opacity=".65"/>
+    <rect x="908" y="452" width="244" height="176" rx="10" fill="none" stroke="#2c2f42" stroke-width="6"/>
+    <rect x="892" y="470" width="276" height="26" rx="13" fill="${S.seqDone ? '#7fd08a' : '#8a3b34'}"/>
+    <text x="1030" y="488" text-anchor="middle" font-family="Georgia" font-size="16" letter-spacing="3" fill="#141021">${S.seqDone ? 'UNLOCKED — PUSH' : 'MAGNETIC LOCK'}</text>
+    <text x="1030" y="82" text-anchor="middle" font-family="Georgia" font-size="18" fill="#c9a24b" letter-spacing="5">PLATFORM DOOR</text>
+  </g>
+  <!-- signal panel -->
+  <g>
+    <rect x="330" y="150" width="430" height="380" rx="16" fill="#22202f" stroke="#c9a24b" stroke-width="3"/>
+    <text x="545" y="196" text-anchor="middle" font-family="Georgia" font-size="19" letter-spacing="4" fill="#c9a24b">SIGNAL PANEL</text>
+    ${[['#57c96b','GREEN',430],['#e05a4e','RED',545],['#e8b64c','AMBER',660]].map((L,i)=>`
+      <circle cx="${L[2]}" cy="246" r="26" fill="${lampCol(L[0])}" stroke="#0e0c16" stroke-width="5"/>
+      <rect x="${L[2]-8}" y="300" width="16" height="110" rx="8" fill="#14121e"/>
+      <line x1="${L[2]}" y1="404" x2="${L[2]}" y2="${leverY(i)+18}" stroke="#9aa0b8" stroke-width="11" stroke-linecap="round"/>
+      <circle cx="${L[2]}" cy="${leverY(i)}" r="21" fill="${L[0]}" stroke="#0e0c16" stroke-width="4"/>
+      <text x="${L[2]}" y="452" text-anchor="middle" font-family="Georgia" font-size="15" letter-spacing="2" fill="#b9a888">${L[1]}</text>`).join('')}
+    <rect x="380" y="472" width="330" height="38" rx="8" fill="#14121e"/>
+    <text x="545" y="497" text-anchor="middle" font-family="Georgia" font-size="16" fill="${S.fuseIn ? '#7fd08a' : '#e0705f'}">${S.fuseIn ? 'POWER ON — SET THE SIGNALS' : 'NO POWER'}</text>
+  </g>
+  <!-- fuse box -->
+  <g>
+    <rect x="96" y="210" width="180" height="240" rx="12" fill="#2c2a3c" stroke="#8a6d2f" stroke-width="3"/>
+    <text x="186" y="248" text-anchor="middle" font-family="Georgia" font-size="16" letter-spacing="3" fill="#c9a24b">FUSE BOX</text>
+    ${[0,1,2].map(i=>`<rect x="126" y="${272+i*56}" width="120" height="38" rx="8" fill="#17151f"/>
+      <rect x="150" y="${282+i*56}" width="72" height="18" rx="9" fill="${i===1 ? (S.fuseIn ? '#7fd08a' : '#3a2a2a') : '#57c96b'}"/>
+      <text x="186" y="${296+i*56}" text-anchor="middle" font-size="12" font-family="Georgia" fill="#141021">${i===1 ? (S.fuseIn ? 'NEW FUSE' : 'BURNT') : 'OK'}</text>`).join('')}
+  </g>
+  <!-- emergency cord -->
+  <g>
+    <rect x="96" y="96" width="180" height="40" rx="8" fill="#8a3b34"/>
+    <text x="186" y="122" text-anchor="middle" font-family="Georgia" font-size="15" letter-spacing="2" fill="#f3e9d2">EMERGENCY</text>
+    <line x1="186" y1="136" x2="186" y2="196" stroke="#e0705f" stroke-width="6"/>
+    <circle cx="186" cy="204" r="13" fill="#e0705f"/>
+  </g>
+  <!-- logbook shelf -->
+  <g>
+    <rect x="330" y="580" width="430" height="18" fill="#4c3319"/>
+    <rect x="420" y="520" width="150" height="60" rx="6" fill="#57263a"/>
+    <rect x="420" y="520" width="18" height="60" fill="#c9a24b"/>
+    <text x="504" y="556" text-anchor="middle" font-family="Georgia" font-size="16" fill="#f3e9d2" letter-spacing="2">LOG</text>
+    <rect x="640" y="536" width="70" height="44" rx="6" fill="#26324a"/>
+    <circle cx="675" cy="558" r="13" fill="#c9a24b"/>
+  </g>
+  <rect width="1280" height="800" fill="none" stroke="#000" stroke-width="60" opacity=".22"/>
+  </svg>`;
+}
+
+/* ---------- hotspots: [id,label,x%,y%,w%,h%] ---------- */
+const HOT = {
+  cabin:[
+    ['window','Window',36,10,28,44],
+    ['poster','Timetable',6,12,16,34],
+    ['pillow','Pillow',6,50,16,12],
+    ['coat','Conductor\u2019s coat',24,18,13,38],
+    ['lamp','Reading lamp',64,20,11,14],
+    ['suitcase','Suitcase',54,60,25,21],
+    ['door','Vestibule door',82,14,15,67]
+  ],
+  vest:[
+    ['cord','Emergency cord',6,11,16,17],
+    ['fusebox','Fuse box',6,25,16,32],
+    ['lever0','Green lever',29,33,9,24],
+    ['lever1','Red lever',38,33,9,24],
+    ['lever2','Amber lever',47,33,9,24],
+    ['logbook','Conductor\u2019s log',31,63,14,10],
+    ['exit','Platform door',68,11,25,72]
+  ]
+};
+function render(){
+  $('scene').innerHTML = S.room==='cabin' ? cabinSVG() : vestSVG();
+  document.querySelectorAll('.hot').forEach(e=>e.remove());
+  for(const [id,label,x,y,w,h] of HOT[S.room]){
+    const b = document.createElement('button');
+    b.type='button'; b.className='hot'; b.dataset.act=id; b.setAttribute('aria-label',label);
+    b.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
+    b.innerHTML = `<span class="tag">${label}</span>`;
+    b.onclick = () => act(id);
+    $('stage').appendChild(b);
+  }
+  $('tab-cabin').className = S.room==='cabin' ? 'on' : '';
+  $('tab-vest').className = S.room==='vest' ? 'on' : '';
+  $('tab-vest').disabled = !S.doorOpen;
+  $('tab-vest').textContent = S.doorOpen ? 'Vestibule' : 'Vestibule 🔒';
+  locks();
+}
+$('tab-cabin').onclick = () => { if(S.started && !S.over){ S.room='cabin'; render(); log('Back in the sleeper cabin. The berth still holds the shape of you.'); } };
+$('tab-vest').onclick = () => { if(S.doorOpen && !S.over){ S.room='vest'; render(); log('The vestibule smells of rain and hot iron.'); } };
+
+/* ---------- actions ---------- */
+function act(id){
+  if(!S.started || S.over) return;
+  S.clicks++;
+  const sel = S.selected;
+  if(id==='window'){
+    S.windowSeen = true;
+    log('Moonlit fields slide past. A distant signal gantry blinks <em>green… red… green</em> as the train takes the points. Whatever that means, the railway keeps saying it.');
+  }
+  else if(id==='poster'){
+    log('The timetable, framed and smug. One line is underlined in pencil: <em>“Border stop — inspectors board. Car 7 first.”</em> Car 7. This car.');
+  }
+  else if(id==='pillow'){
+    if(!S.stub){
+      S.stub = true; give('stub');
+      log('Under the pillow: your own <em>ticket stub</em>, torn by the conductor. It reads <em>SEAT 4 · CAR 7 · BERTH 2</em>. He kept the rest. You keep this.');
+    } else log('Just the pillow now, still warm. Seat 4, car 7, berth 2 — the numbers sit in your head like a combination.');
+  }
+  else if(id==='coat'){
+    if(!S.coat){
+      S.coat = true; give('logpage');
+      log('The coat pocket holds a torn <em>log page</em>: <em>“Platform door stays magnet-locked till the panel is set the way the gantry blinks — green, red, green. And mind the middle fuse, it burns every winter.”</em>');
+    } else log('Brass buttons, tobacco, and a smell of wet wool. Nothing else in the pockets.');
+  }
+  else if(id==='lamp'){
+    S.lamp = !S.lamp; render();
+    log(S.lamp ? 'The reading lamp blooms amber. In its light the suitcase wheels look almost friendly.'
+               : 'You kill the lamp. Moonlight does the work instead, colder and more honest.');
+  }
+  else if(id==='suitcase'){
+    if(S.caseOpen) log('The suitcase gapes open: folded uniform, a tin of mints, and the space where a key and a fuse used to be.');
+    else openPad();
+  }
+  else if(id==='door'){
+    if(S.doorOpen){ S.room='vest'; render(); log('You slip into the vestibule and ease the door shut behind you.'); }
+    else if(S.inv.includes('key') && (sel==='key' || !sel)){
+      S.doorOpen = true; S.selected = null; renderInv(); render();
+      sayLock(2, 'The brass key turns like it was oiled yesterday. The vestibule is yours — click the door again to step through.');
+    }
+    else if(sel) log(`The ${ITEMS[sel].name.toLowerCase()} does nothing to this lock. It wants a key, plainly.`);
+    else log('Locked from the corridor side. A brass keyhole, well oiled, waits for its key.');
+  }
+  else if(id==='cord'){
+    endGame(false, 'The cord', 'You yank the emergency cord. Brakes scream, the train stops in open fields — and every door unlocks at once, including the conductor\u2019s. He finds you in the vestibule, smiling like a man whose story just wrote itself. “Stowaway,” he tells the inspectors. “Caught her myself.”');
+  }
+  else if(id==='fusebox'){
+    if(S.fuseIn) log('The new fuse sits snug and green. The panel hums with borrowed life.');
+    else if(S.inv.includes('fuse') && (sel==='fuse' || !sel)){
+      S.fuseIn = true; S.selected = null; renderInv(); render();
+      log('The burnt middle fuse pops out; the <em>spare fuse</em> clicks in. Somewhere in the panel, relays wake up and stretch.');
+    }
+    else if(sel) log(`No — the ${ITEMS[sel].name.toLowerCase()} is not a fuse. The middle slot is blackened and empty of hope.`);
+    else log('Three fuses: two green, the middle one burnt black. The log page warned you about exactly this.');
+  }
+  else if(id.startsWith('lever')){
+    const i = Number(id.slice(5)), names=['green','red','amber'];
+    if(S.seqDone) log('The levers rest where you set them. The door already believes you.');
+    else if(!S.fuseIn) log(`The ${names[i]} lever moves with a dead clunk. No power, no signals, no door.`);
+    else {
+      S.seq.push(i);
+      const want=[0,1,0];
+      if(S.seq.some((v,k)=>v!==want[k])){
+        S.seq=[]; render();
+        log('A buzzer growls and the levers spring back. Wrong order. The gantry outside — and the log page — both said the same three colours.');
+      } else if(S.seq.length===3){
+        S.seqDone = true; render();
+        sayLock(3, 'Green, red, green. The magnetic lock lets go with a deep, satisfied <em>thunk</em>. Dawn is coming up in the platform-door glass.');
+      } else {
+        render();
+        log(`The ${names[i]} lamp holds steady. ${S.seq.length} of 3 set — the panel is listening.`);
+      }
+    }
+  }
+  else if(id==='logbook'){
+    log('Tonight\u2019s log, in a clerkly hand: <em>“One passenger unaccounted. Berth 2. Will present at border as fare evader.”</em> Not if the platform door opens first.');
+  }
+  else if(id==='exit'){
+    if(S.seqDone){
+      endGame(true, 'Off at the border', 'The platform door sighs open on cold dawn air. You step down between two mail trolleys, ticket stub in your pocket, just another passenger stretching her legs. Behind you the conductor is still composing his story for the inspectors. It no longer has an ending.');
+    } else log('The platform door is magnet-locked, humming faintly. The signal panel beside it is the only argument it listens to.');
+  }
+}
+
+/* ---------- suitcase code pad ---------- */
+let padEntry = '';
+function openPad(){
+  padEntry=''; drawPad();
+  $('padmsg').textContent = S.stub ? 'Seat, car, berth — if the conductor is a sentimental man.' : 'Three wheels. You need three numbers from somewhere.';
+  $('padov').classList.remove('hidden');
+}
+function drawPad(){
+  for(let i=0;i<3;i++) $('pd'+i).textContent = padEntry[i] ?? '–';
+}
+(function buildPad(){
+  const keys = $('padkeys');
+  for(const k of ['1','2','3','4','5','6','7','8','9','⌫','0','✓']){
+    const b=document.createElement('button'); b.type='button'; b.textContent=k; b.dataset.key=k;
+    b.onclick=()=>{
+      if(k==='⌫') padEntry=padEntry.slice(0,-1);
+      else if(k==='✓'){
+        if(padEntry==='472'){
+          S.caseOpen=true; give('key'); give('fuse');
+          $('padov').classList.add('hidden'); render();
+          sayLock(1, 'Seat 4, car 7, berth 2 — the suitcase springs open. Inside: a <em>brass key</em> and a <em>spare fuse</em>, wrapped in a handkerchief.');
+        } else {
+          $('padmsg').textContent='The wheels refuse. That is not his number.';
+          $('pad').classList.remove('shake'); void $('pad').offsetWidth; $('pad').classList.add('shake');
+          padEntry='';
+        }
+      }
+      else if(padEntry.length<3) padEntry+=k;
+      drawPad();
+    };
+    keys.appendChild(b);
+  }
+  $('padclose').onclick=()=>$('padov').classList.add('hidden');
+})();
+
+/* ---------- hints ---------- */
+$('hintbtn').onclick = () => {
+  if(!S.started || S.over) return;
+  S.hints++;
+  let h;
+  if(!S.stub) h='Start where you slept. Pillows keep secrets in sleeper cars.';
+  else if(!S.coat) h='The conductor left his coat. Conductors leave everything in their coats.';
+  else if(!S.caseOpen) h='Your stub says seat 4, car 7, berth 2. Sentimental men set combinations they can remember.';
+  else if(!S.doorOpen) h='The brass key was made for exactly one door in this cabin.';
+  else if(!S.fuseIn) h='The fuse box\u2019s middle slot is burnt. You are carrying its replacement.';
+  else if(!S.seqDone) h='Set the panel the way the gantry blinks and the log page says: green, red, green.';
+  else h='The platform door is unlocked. Push it and walk into the dawn.';
+  log('💡 ' + h);
+};
+
+/* ---------- clock, start, endings ---------- */
+let timer=null;
+function tick(){
+  if(S.over) return;
+  S.seconds--;
+  const m=String(Math.floor(S.seconds/60)).padStart(2,'0'), s=String(S.seconds%60).padStart(2,'0');
+  $('clock').textContent = m+':'+s;
+  $('clockchip').className = 'chip' + (S.seconds<=60 ? ' warn' : '');
+  if(S.seconds<=0){
+    endGame(false, 'The border stop', 'Brakes sigh. Boots on the platform, torches in the corridor, and the conductor\u2019s key in the cabin door. “Berth 2,” he says to the inspectors, almost gently. “Fare evader. I locked her in myself, for her own safety.” The story holds. Yours never gets told.');
+  }
+}
+function endGame(won, title, body){
+  if(S.over) return;
+  S.over=true; clearInterval(timer);
+  $('padov').classList.add('hidden');
+  $('endkicker').textContent = won ? 'You escaped' : 'Caught';
+  $('endtitle').textContent = title;
+  $('endbody').textContent = body;
+  const used = 600 - S.seconds;
+  $('endstats').textContent = `Locks opened ${(S.caseOpen?1:0)+(S.doorOpen?1:0)+(S.seqDone?1:0)}/3 · ${Math.floor(used/60)}m ${String(used%60).padStart(2,'0')}s · ${S.clicks} clicks · ${S.hints} hints`;
+  $('endov').classList.remove('hidden');
+}
+$('startbtn').onclick = () => {
+  S.started=true;
+  $('startov').classList.add('hidden');
+  timer=setInterval(tick,1000);
+  log('You wake fully dressed, berth 2, car 7 — and the cabin door is locked from outside. Search the room. Ten minutes to the border.');
+};
+$('againbtn').onclick = () => location.reload();
+$('restartbtn').onclick = () => location.reload();
+renderInv(); render();
+</script>
+</body>
+</html>
